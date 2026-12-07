@@ -1,6 +1,6 @@
 // Service worker : permet d'ouvrir l'application sans connexion
 // et de l'installer comme une vraie application.
-const CACHE = 'run10k-v3';
+const CACHE = 'run10k-v5';
 const SHELL = [
   './', './index.html', './fb.js', './firebase-config.js', './manifest.webmanifest',
   './icon-192.png', './icon-512.png', './apple-touch-icon.png', './favicon.png'

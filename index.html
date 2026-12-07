@@ -180,6 +180,9 @@ textarea{min-height:64px;resize:vertical}
 .segc input:checked+span{background:var(--ink);color:#fff;border-color:var(--ink)}
 input[type=range]{width:100%;accent-color:var(--accent)}
 .toast{position:fixed;left:50%;bottom:90px;transform:translateX(-50%);background:var(--ink);color:#fff;padding:10px 16px;border-radius:12px;z-index:60;font-size:14px;box-shadow:var(--shadow);max-width:90vw}
+.daysel label{min-width:0}.daysel span{padding:8px 4px}
+.slot .dup{border:0;background:transparent;color:var(--muted);font-size:15px;margin-left:auto}
+.slot .dup+.x{margin-left:0}
 .linkbtn{border:0;background:none;color:var(--muted);font-weight:600;font-size:13px;padding:8px 0 2px;text-decoration:underline}
 .empty{padding:18px;border-radius:14px;background:#fff;border:1px dashed var(--line);color:var(--muted);text-align:center}
 #login{position:fixed;inset:0;z-index:80;background:var(--bg);display:flex;align-items:center;justify-content:center;padding:24px}
@@ -514,6 +517,8 @@ function makeAdvice(s,lg){
   }
   return out;
 }
+function multiDates(f){const a=f.from.value,b=f.until.value;if(!a||!b||b<a)return [];const days=$$('input[name=days]:checked',f).map(x=>+x.value);const out=[];for(let d=pd(a);ds(d)<=b&&out.length<=200;d=addD(d,1))if(days.includes(dow(d)))out.push(ds(d));return out;}
+function multiCount(f){const el=f&&f.querySelector('[data-multicount]');if(!el)return;const n=multiDates(f).length;el.textContent=f.from.value&&f.until.value&&f.until.value<f.from.value?'La date de fin est avant la date de début.':n>120?`→ ${n} jours : c’est trop (120 maximum). Utilisez plutôt « Chaque semaine ».`:`→ ${n} créneau${n>1?'x':''} ser${n>1?'ont':'a'} créé${n>1?'s':''}`;}
 function parseKm(v){v=String(v??'').trim().replace(/\s|km/gi,'').replace(',','.');if(!v)return null;if(!/^\d{1,3}(\.\d{0,2})?$/.test(v))return undefined;const n=Math.round(parseFloat(v)*100)/100;return n>=0&&n<=200?n:undefined;}
 const fmtKm=n=>String(n).replace('.',',');
 function allSessions(){return plan.weeks.flatMap(w=>w.sessions);}
@@ -761,9 +766,11 @@ function vEdt(){
       <h4 style="margin:18px 0 4px">Ajouter un créneau occupé à la main</h4>
       <form data-addslot="${who}">
         <div class="frow">
-          <label class="f">Type<select name="kind"><option value="weekly">Chaque semaine</option><option value="date">Date précise</option></select></label>
+          <label class="f">Type<select name="kind"><option value="weekly">Chaque semaine</option><option value="date">Date précise</option><option value="multi">Plusieurs jours (dupliquer)</option></select></label>
           <label class="f" data-k="weekly">Jour<select name="day">${DAYS.map((d,i)=>`<option value="${i}">${d}</option>`).join('')}</select></label>
           <label class="f" data-k="date" style="display:none">Date<input type="date" name="date" value="${ds(today())}"></label>
+          <label class="f" data-k="multi" style="display:none">Du<input type="date" name="from" value="${ds(today())}"></label>
+          <label class="f" data-k="multi" style="display:none">Au<input type="date" name="until" value="${ds(addD(today(),13))}"></label>
           <label class="f">Début<input type="time" name="start" value="09:00" required></label>
           <label class="f">Fin<input type="time" name="end" value="12:00" required></label>
         </div>
@@ -771,12 +778,17 @@ function vEdt(){
           <label class="f">Libellé<input type="text" name="label" placeholder="Cours, travail, sport…"></label>
           <label class="f" data-k="weekly">Valable jusqu’au (optionnel)<input type="date" name="to"></label>
         </div>
+        <div data-k="multi" style="display:none;margin-top:10px">
+          <div class="f small muted" style="font-weight:600;margin-bottom:6px">Les jours concernés</div>
+          <div class="segc daysel">${DSH.map((d,i)=>`<label><input type="checkbox" name="days" value="${i}" ${i<5?'checked':''}><span>${d}</span></label>`).join('')}</div>
+          <div class="small muted" style="margin-top:6px" data-multicount>→ 10 créneaux seront créés</div>
+        </div>
         <div class="row" style="margin-top:10px"><button class="btn sm" type="submit">Ajouter</button></div>
       </form>
       <h4 style="margin:18px 0 4px">Chaque semaine (${weekly.length})</h4>
       ${weekly.map(([id,b])=>`<div class="slot"><b style="width:76px">${DSH[b.day]}</b>${b.start}–${b.end} · ${esc(b.label||'Occupée')}${b.to?` <span class="muted small">jusqu’au ${pd(b.to).toLocaleDateString('fr-FR')}</span>`:''}<button class="x" data-delslot="${id}" title="Supprimer">×</button></div>`).join('')||'<div class="small muted">Aucun créneau.</div>'}
       <h4 style="margin:18px 0 4px">Dates à venir (${dated.length})</h4>
-      ${dated.map(([id,b])=>`<div class="slot"><b style="width:110px">${fmtShort(pd(b.date))}</b>${b.start}–${b.end} · ${esc(b.label||'Occupée')}<button class="x" data-delslot="${id}" title="Supprimer">×</button></div>`).join('')||'<div class="small muted">Aucune.</div>'}
+      ${dated.map(([id,b])=>`<div class="slot"><b style="width:110px">${fmtShort(pd(b.date))}</b>${b.start}–${b.end} · ${esc(b.label||'Occupée')}<button class="dup" data-dupslot="${id}" title="Dupliquer sur d’autres jours">⧉</button><button class="x" data-delslot="${id}" title="Supprimer">×</button></div>`).join('')||'<div class="small muted">Aucune.</div>'}
       ${past.length?`<button class="linkbtn" data-togglepast="${who}">${showPast[who]?'▾ Masquer':'▸ Voir'} les dates passées (${past.length})</button><div class="small muted">Elles restent visibles dans le calendrier.</div>${showPast[who]?past.map(([id,b])=>`<div class="slot" style="opacity:.6"><b style="width:110px">${fmtShort(pd(b.date))}</b>${b.start}–${b.end} · ${esc(b.label||'Occupée')}<button class="x" data-delslot="${id}" title="Supprimer">×</button></div>`).join(''):''}`:''}
       ${items.length?`<div class="row" style="margin-top:12px"><button class="btn ghost sm" data-clearwho="${who}">Tout effacer pour ${esc(N[who])}</button></div>`:''}
     </div>`;
@@ -1081,13 +1093,17 @@ const Player=(()=>{
 })();
 /* ============ Événements ============ */
 document.addEventListener('click',e=>{
-  const t=e.target.closest('[data-togglepast],[data-play],[data-close],[data-open],[data-act],[data-cal],[data-calnav],[data-logedit],[data-logdel],[data-unfix],[data-delslot],[data-clearwho],[data-impok],[data-impcancel]');
+  const t=e.target.closest('[data-dupslot],[data-togglepast],[data-play],[data-close],[data-open],[data-act],[data-cal],[data-calnav],[data-logedit],[data-logdel],[data-unfix],[data-delslot],[data-clearwho],[data-impok],[data-impcancel]');
   if(!t)return;
   if(t.dataset.close!=null){if(t===e.target||t.classList.contains('close'))closeModal();return;}
   if(t.dataset.open){e.preventDefault();openSession(t.dataset.open);return;}
   if(t.dataset.logedit){openSession(t.dataset.logedit,true);return;}
   if(t.dataset.logdel){const id=t.dataset.logdel;confirmBox('Supprimer le retour de cette séance ?',()=>put('logs/'+id,null));return;}
   if(t.dataset.unfix){const m={...S.sched};delete m[t.dataset.unfix];put('app/schedule',{map:m});closeModal();toast('Séance replacée automatiquement.');return;}
+  if(t.dataset.dupslot){const b=S.busy[t.dataset.dupslot];if(!b)return;const f=$(`form[data-addslot="${b.who}"]`);if(!f)return;
+    f.kind.value='multi';$$('[data-k]',f).forEach(el=>el.style.display=el.dataset.k==='multi'?'':'none');
+    f.start.value=b.start;f.end.value=b.end;f.label.value=b.label||'';f.from.value=ds(addD(pd(b.date),1));f.until.value=ds(addD(pd(b.date),14));
+    $$('input[name=days]',f).forEach(x=>x.checked=+x.value===dow(pd(b.date)));multiCount(f);f.scrollIntoView({behavior:'smooth',block:'center'});toast('Choisissez les jours, puis « Ajouter ».');return;}
   if(t.dataset.togglepast){const w=t.dataset.togglepast;showPast[w]=!showPast[w];renderView(true);return;}
   if(t.dataset.play){closeModal();Player.open(t.dataset.play);return;}
   if(t.dataset.cal){calMode=t.dataset.cal;renderView(true);return;}
@@ -1110,7 +1126,8 @@ document.addEventListener('input',e=>{
 document.addEventListener('change',e=>{
   const t=e.target;
   if(t.dataset.file){handleFile(t.dataset.file,t.files[0]);t.value='';}
-  if(t.name==='kind'&&t.closest('[data-addslot]')){const f=t.closest('form');$$('[data-k]',f).forEach(el=>el.style.display=el.dataset.k===t.value?'':'none');}
+  if(t.name==='kind'&&t.closest('[data-addslot]')){const f=t.closest('form');$$('[data-k]',f).forEach(el=>el.style.display=el.dataset.k===t.value?'':'none');multiCount(f);}
+  if(t.closest&&t.closest('[data-addslot]')&&['from','until','days'].includes(t.name))multiCount(t.closest('form'));
   if(t.closest('#moveForm')){const f=t.closest('#moveForm');const d=f.date.value,tt=f.time.value;const w=$('#moveWarn');if(!d||!w)return;const s=plan.byId[f.dataset.id];const st=tm(tt),en=st+s.min;const cl=busyList(d,dow(pd(d))).filter(b=>tm(b.start)<en&&tm(b.end)>st);w.textContent=cl.length?`Attention : conflit avec ${cl.map(b=>names()[b.who]+' ('+(b.label||'occupée')+' '+b.start+'–'+b.end+')').join(', ')}.`:'';}
 });
 document.addEventListener('submit',async e=>{
@@ -1121,6 +1138,8 @@ document.addEventListener('submit',async e=>{
     await put('app/settings',o);toast('Réglages enregistrés.');return;}
   if(f.dataset.addslot){const who=f.dataset.addslot;const fd=new FormData(f);const it={kind:fd.get('kind'),start:fd.get('start'),end:fd.get('end'),label:fd.get('label')||''};
     if(tm(it.end)<=tm(it.start)){toast('L’heure de fin doit être après le début.');return;}
+    if(it.kind==='multi'){const dates=multiDates(f);if(!dates.length){toast('Aucun jour sélectionné dans cette période.');return;}if(dates.length>120){toast('Trop de jours (120 maximum) : utilisez « Chaque semaine ».');return;}
+      f.querySelector('button[type=submit]').blur();await addSlots(who,dates.map(date=>({kind:'date',date,start:it.start,end:it.end,label:it.label})));toast(`${dates.length} créneau${dates.length>1?'x':''} ajouté${dates.length>1?'s':''}.`);return;}
     if(it.kind==='weekly'){it.day=+fd.get('day');if(fd.get('to'))it.to=fd.get('to');}else{it.date=fd.get('date');if(!it.date){toast('Choisissez une date.');return;}}
     f.querySelector('button[type=submit]').blur();await addSlots(who,[it]);toast('Créneau ajouté.');return;}
   if(f.id==='moveForm'){const id=f.dataset.id;const m={...S.sched,[id]:{date:f.date.value,time:f.time.value}};const s=plan.byId[id];
